@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Asistencia — Hotel Taormina</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f4f4f0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+  .card { background: #fff; border-radius: 16px; border: 1px solid #e5e5e0; padding: 2rem; width: 100%; max-width: 480px; }
+  .header { text-align: center; margin-bottom: 1.75rem; }
+  .header h1 { font-size: 20px; font-weight: 600; color: #1a1a18; margin-bottom: 4px; }
+  .header p { font-size: 13px; color: #888; }
+  label { font-size: 13px; color: #666; display: block; margin-bottom: 6px; }
+  input[type="text"] { width: 100%; padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; color: #1a1a18; outline: none; margin-bottom: 1.5rem; transition: border 0.15s; }
+  input[type="text"]:focus { border-color: #4a90d9; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1.5rem; }
+  .evento-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 10px; border-radius: 10px; border: 1px solid #e0e0d8; background: #fafaf8; cursor: pointer; transition: all 0.15s; }
+  .evento-btn:hover { background: #f0f0ec; }
+  .evento-btn.activo { border: 2px solid #4a90d9; background: #eef5fd; }
+  .evento-btn i { font-size: 24px; }
+  .evento-btn span { font-size: 13px; font-weight: 500; color: #333; text-align: center; }
+  .ingreso-lab i { color: #2e9e5b; }
+  .salida-lab i { color: #d94a4a; }
+  .ingreso-desc i { color: #d98a1a; }
+  .salida-desc i { color: #4a7fd9; }
+  .hora-preview { display: none; align-items: center; gap: 8px; background: #f4f4f0; border-radius: 8px; padding: 10px 14px; margin-bottom: 1.25rem; font-size: 13px; color: #666; }
+  .hora-preview span { font-weight: 600; color: #1a1a18; }
+  .btn-registrar { width: 100%; padding: 13px; font-size: 15px; font-weight: 600; border-radius: 10px; border: none; background: #1a1a18; color: #fff; cursor: pointer; transition: background 0.15s; }
+  .btn-registrar:hover { background: #333; }
+  .btn-registrar:disabled { background: #ccc; cursor: not-allowed; }
+  .msg { display: none; border-radius: 8px; padding: 12px 16px; font-size: 14px; text-align: center; margin-top: 1rem; }
+  .msg.success { background: #eafaf1; color: #1e7a45; }
+  .msg.error { background: #fdecea; color: #b33a3a; }
+  .msg.warning { background: #fef9ec; color: #9a6d00; }
+
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="header">
+    <h1>Control de Asistencia</h1>
+    <p id="fecha-actual"></p>
+  </div>
+
+  <label>Tu nombre completo</label>
+  <input type="text" id="nombre" placeholder="Ej: Carlos Méndez" autocomplete="off">
+
+  <label>Tipo de registro</label>
+  <div class="grid">
+    <button class="evento-btn ingreso-lab" onclick="seleccionar(this, 'Ingreso Laboral')">
+      <i class="ti ti-door-enter"></i>
+      <span>Ingreso laboral</span>
+    </button>
+    <button class="evento-btn salida-lab" onclick="seleccionar(this, 'Salida Laboral')">
+      <i class="ti ti-door-exit"></i>
+      <span>Salida laboral</span>
+    </button>
+    <button class="evento-btn ingreso-desc" onclick="seleccionar(this, 'Ingreso Descanso')">
+      <i class="ti ti-coffee"></i>
+      <span>Ingreso descanso</span>
+    </button>
+    <button class="evento-btn salida-desc" onclick="seleccionar(this, 'Salida Descanso')">
+      <i class="ti ti-coffee-off"></i>
+      <span>Salida descanso</span>
+    </button>
+  </div>
+
+  <div class="hora-preview" id="hora-preview">
+    <i class="ti ti-clock" style="font-size:16px;"></i>
+    Hora de registro: <span id="hora-valor"></span>
+  </div>
+
+  <button class="btn-registrar" onclick="registrar()" id="btn-reg">
+    <i class="ti ti-send" style="font-size:15px; vertical-align:-2px; margin-right:6px;"></i>
+    Registrar
+  </button>
+
+  <div class="msg" id="msg"></div>
+
+
+</div>
+
+<script>
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbw6GAa9otwvO5u4a5q7nX1lwqgtyH9ns5qB6jkuHEYVwHkbd5XrPtVAjSS0EolWNkdSVg/exec';
+let eventoSeleccionado = null;
+
+function actualizarFecha() {
+  const ahora = new Date();
+  document.getElementById('fecha-actual').textContent = ahora.toLocaleDateString('es-CR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+function seleccionar(btn, tipo) {
+  document.querySelectorAll('.evento-btn').forEach(b => b.classList.remove('activo'));
+  btn.classList.add('activo');
+  eventoSeleccionado = tipo;
+  const ahora = new Date();
+  document.getElementById('hora-valor').textContent = ahora.toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  document.getElementById('hora-preview').style.display = 'flex';
+}
+
+function registrar() {
+  const nombre = document.getElementById('nombre').value.trim();
+  if (!nombre) { mostrarMsg('Escribe tu nombre primero.', 'warning'); return; }
+  if (!eventoSeleccionado) { mostrarMsg('Selecciona un tipo de registro.', 'warning'); return; }
+
+  const btn = document.getElementById('btn-reg');
+  btn.disabled = true;
+  btn.textContent = 'Enviando...';
+
+  const ahora = new Date();
+  const fecha = ahora.toLocaleDateString('es-CR');
+  const hora = ahora.toLocaleTimeString('es-CR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const data = { empleado: nombre, evento: eventoSeleccionado, fecha, hora };
+
+  fetch(SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    .then(() => {
+      mostrarMsg(`✓ ${nombre} — ${eventoSeleccionado} a las ${hora}`, 'success');
+      document.querySelectorAll('.evento-btn').forEach(b => b.classList.remove('activo'));
+      eventoSeleccionado = null;
+      document.getElementById('hora-preview').style.display = 'none';
+    })
+    .catch(() => mostrarMsg('Error al enviar. Verifica tu conexión.', 'error'))
+    .finally(() => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="ti ti-send" style="font-size:15px; vertical-align:-2px; margin-right:6px;"></i>Registrar';
+    });
+}
+
+
+function mostrarMsg(texto, tipo) {
+  const msg = document.getElementById('msg');
+  msg.className = 'msg ' + tipo;
+  msg.style.display = 'block';
+  msg.textContent = texto;
+  setTimeout(() => msg.style.display = 'none', 4000);
+}
+
+actualizarFecha();
+</script>
+</body>
+</html>
